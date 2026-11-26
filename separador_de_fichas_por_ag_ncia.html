@@ -1,0 +1,1185 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Separador de Fichas por Agência</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    // Configuração do Tailwind para suportar modo escuro via classe 'dark'
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans min-h-screen transition-colors duration-200 flex flex-col">
+
+  <!-- Toast / Notificação Flutuante -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg bg-slate-900 text-white dark:bg-slate-800 border border-slate-700 text-sm font-medium">
+      <span id="toast-icon"></span>
+      <span id="toast-message">Mensagem</span>
+    </div>
+  </div>
+
+  <!-- Modal de Pré-visualização de Agência -->
+  <div id="preview-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[85vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800">
+        <div>
+          <h3 id="modal-title" class="text-lg font-bold text-slate-900 dark:text-white">Agência</h3>
+          <p id="modal-subtitle" class="text-xs font-mono text-slate-500 dark:text-slate-400 mt-0.5">Visualizando fichas agrupadas</p>
+        </div>
+        <button id="close-modal-btn" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" aria-label="Fechar">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-6 overflow-y-auto flex-1 bg-slate-50 dark:bg-slate-950/50">
+        <pre id="modal-content" class="text-xs font-mono whitespace-pre-wrap break-all text-slate-800 dark:text-slate-200 leading-relaxed"></pre>
+      </div>
+      <div class="px-6 py-3 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2 bg-white dark:bg-slate-900">
+        <button id="modal-copy-btn" class="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 transition-colors">
+          Copiar Todas
+        </button>
+        <button id="modal-download-btn" class="px-4 py-2 rounded-xl text-sm font-medium bg-blue-600 hover:bg-blue-700 text-white transition-colors">
+          Baixar .TXT
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cabeçalho -->
+  <header class="border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center text-white shadow-md shadow-blue-600/20">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+            Separador de Fichas por Agência
+          </h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400 hidden sm:block">
+            Agrupa <code class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-blue-600 dark:text-blue-400 font-mono">[AGENCIA|CONTA]</code> e gera <code class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 font-mono">agencia_XXXX (N fichas).txt</code>
+          </p>
+        </div>
+      </div>
+
+      <!-- Alternador de Tema Claro / Escuro -->
+      <button id="theme-toggle" type="button" class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 transition-colors" title="Alternar tema Claro/Escuro">
+        <svg class="w-5 h-5 hidden dark:block text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+        </svg>
+        <svg class="w-5 h-5 block dark:hidden text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Conteúdo Principal -->
+  <main class="max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex-1 space-y-6">
+
+    <!-- Seção 1: Entrada Acumulativa de Arquivos e Texto -->
+    <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm p-5 sm:p-6 space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-semibold text-slate-900 dark:text-white">1. Adicione quantos arquivos quiser</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Selecione vários <span class="font-medium">.txt</span> de uma vez ou arraste em várias etapas — todos são somados sem apagar os anteriores.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-sample" type="button" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-blue-600 dark:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            Carregar Exemplo
+          </button>
+          <button id="btn-clear" type="button" class="px-3.5 py-2 rounded-xl text-xs font-medium bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-400 border border-rose-200/60 dark:border-rose-900/50 transition-colors flex items-center gap-1.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+            Limpar Tudo
+          </button>
+        </div>
+      </div>
+
+      <!-- Zona de Drag-and-Drop Múltiplo -->
+      <div id="drop-zone" class="relative border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-blue-500 dark:hover:border-blue-400 rounded-xl p-5 sm:p-6 text-center transition-all cursor-pointer bg-slate-50/70 dark:bg-slate-950/40 group">
+        <input id="file-input" type="file" accept=".txt,.csv,.log,text/plain" multiple class="hidden" />
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-3.5">
+          <div class="w-12 h-12 rounded-2xl bg-blue-100 dark:bg-blue-950/80 text-blue-600 dark:text-blue-400 group-hover:scale-105 transition-transform flex items-center justify-center shrink-0">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+          </div>
+          <div class="text-center sm:text-left">
+            <p class="text-sm font-semibold text-slate-800 dark:text-slate-100">
+              Clique para adicionar arquivo(s) <span class="text-blue-600 dark:text-blue-400 underline">.txt</span> ou arraste e solte aqui
+            </p>
+            <p id="file-status" class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              Pode adicionar quantos arquivos quiser (acumula automaticamente • UTF-8 / ANSI Windows-1252)
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lista Visual (Chips) dos Arquivos Adicionados -->
+      <div id="files-list-wrapper" class="hidden space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-600 dark:text-slate-300">
+            Arquivos na fila (<span id="uploaded-files-count">0</span>):
+          </span>
+          <button id="btn-add-more-inline" type="button" class="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline">
+            + Adicionar mais arquivos
+          </button>
+        </div>
+        <div id="files-chips-container" class="flex flex-wrap gap-2 max-h-40 overflow-y-auto p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800">
+          <!-- Etiquetas dos arquivos inseridas via JS -->
+        </div>
+      </div>
+
+      <!-- Área Recolhível para Colar Texto Manualmente -->
+      <div class="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+        <button id="toggle-paste-area" type="button" class="w-full px-4 py-2.5 bg-slate-50/80 dark:bg-slate-950/50 hover:bg-slate-100/80 dark:hover:bg-slate-800/60 flex items-center justify-between text-xs font-medium text-slate-600 dark:text-slate-300 transition-colors">
+          <span class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+            </svg>
+            Colar fichas manualmente (opcional)
+          </span>
+          <span class="flex items-center gap-2">
+            <span id="paste-line-counter" class="font-mono text-slate-400">0 linhas coladas</span>
+            <svg id="paste-chevron" class="w-4 h-4 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+            </svg>
+          </span>
+        </button>
+
+        <div id="paste-area-container" class="hidden p-4 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800">
+          <textarea
+            id="fichas-input"
+            rows="5"
+            placeholder="Cole suas fichas aqui... Exemplo:&#10;[1242|802-8] - [11782154000107] - [AVANCO COMERCIO TRANSPORTES E SERVICOS LTDA] - CPF: 38886522860 | Nome: PAULO TEBAR BASTOS..."
+            class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3.5 py-2.5 text-xs font-mono text-slate-800 dark:text-slate-200 placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          ></textarea>
+        </div>
+      </div>
+
+      <!-- Opções de Processamento -->
+      <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-1">
+        <label class="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+          <input id="dedup-checkbox" type="checkbox" class="rounded border-slate-300 dark:border-slate-700 text-blue-600 focus:ring-blue-500" />
+          Remover fichas repetidas (linhas 100% idênticas entre os arquivos)
+        </label>
+
+        <span id="total-input-summary" class="text-xs font-mono text-slate-500 dark:text-slate-400">
+          Nenhuma ficha carregada ainda
+        </span>
+      </div>
+    </section>
+
+    <!-- Seção 2: Resultados e Download -->
+    <section id="results-section" class="hidden space-y-6">
+
+      <!-- Cards de Resumo + Botão Principal de Download ZIP -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Card 1: Arquivos Carregados -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Arquivos Somados</p>
+          <p id="stat-total-files" class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mt-1">0</p>
+          <p id="stat-files-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-1">0 KB processados</p>
+        </div>
+
+        <!-- Card 2: Total de Fichas Válidas -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Fichas Válidas</p>
+          <p id="stat-total-fichas" class="text-2xl sm:text-3xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">0</p>
+          <p id="stat-duplicates-sub" class="text-xs text-slate-500 dark:text-slate-400 mt-1">Prontas para exportar</p>
+        </div>
+
+        <!-- Card 3: Agências Únicas -->
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+          <p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Agências Encontradas</p>
+          <p id="stat-total-agencias" class="text-2xl sm:text-3xl font-bold text-blue-600 dark:text-blue-400 mt-1">0</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Listas .txt separadas</p>
+        </div>
+
+        <!-- Card 4: Ação Principal - Baixar ZIP -->
+        <div class="bg-gradient-to-br from-emerald-600 to-teal-700 rounded-2xl p-5 shadow-md shadow-emerald-600/20 flex flex-col justify-between text-white">
+          <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-emerald-100">Pasta Pronta (.ZIP)</p>
+            <p class="text-xs text-white/90 mt-1">Inclui contagem no nome de cada <code class="font-mono">.txt</code> + resumo</p>
+          </div>
+          <button id="btn-download-zip" type="button" class="mt-3 w-full py-2.5 px-4 rounded-xl bg-white text-emerald-800 hover:bg-emerald-50 active:scale-[0.98] font-bold text-sm shadow transition-all flex items-center justify-center gap-2">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Baixar Pasta (.ZIP)
+          </button>
+        </div>
+      </div>
+
+      <!-- Tabela de Agências Separadas -->
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-sm overflow-hidden">
+        <div class="p-5 sm:px-6 border-b border-slate-200 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-base font-semibold text-slate-900 dark:text-white">2. Arquivos por Agência (com contagem no nome)</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">
+              Dentro da pasta <code class="font-mono">Fichas_Por_Agencia/</code> cada arquivo já vai identificado com quantas fichas possui.
+            </p>
+          </div>
+
+          <!-- Ordenação e Busca -->
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+            <select id="sort-select" class="px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs font-medium text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500">
+              <option value="count-desc">Ordenar: Mais fichas primeiro</option>
+              <option value="agency-asc">Ordenar: Número da agência (A-Z)</option>
+              <option value="count-asc">Ordenar: Menos fichas primeiro</option>
+            </select>
+
+            <div class="relative w-full sm:w-56">
+              <input
+                id="search-agencia"
+                type="text"
+                placeholder="Buscar agência ou nome..."
+                class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs text-slate-800 dark:text-slate-200 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+              <svg class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+              </svg>
+            </div>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                <th class="py-3.5 px-5">Agência</th>
+                <th class="py-3.5 px-5">Qtd. Fichas</th>
+                <th class="py-3.5 px-5">Nome do Arquivo na Pasta</th>
+                <th class="py-3.5 px-5 text-right">Ações Individuais</th>
+              </tr>
+            </thead>
+            <tbody id="agencias-tbody" class="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+              <!-- Linhas inseridas dinamicamente via JavaScript -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Seção de Linhas Sem Agência / Inválidas (se houver) -->
+      <div id="invalid-section" class="hidden bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900/50 rounded-2xl p-5 sm:p-6 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-amber-800 dark:text-amber-300 flex items-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+              Linhas Sem Agência / Fora do Padrão (<span id="invalid-count-label">0</span>)
+            </h3>
+            <p class="text-xs text-amber-700/80 dark:text-amber-400/80">
+              Salvas automaticamente em <code class="font-mono">sem_agencia (<span id="invalid-filename-count">0</span> linhas).txt</code> dentro do ZIP para nada se perder.
+            </p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-copy-invalid" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-200/70 hover:bg-amber-200 dark:bg-amber-900/50 dark:hover:bg-amber-900 text-amber-900 dark:text-amber-200 transition-colors">
+              Copiar
+            </button>
+            <button id="btn-download-invalid" type="button" class="px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-600 hover:bg-amber-700 text-white transition-colors">
+              Baixar .TXT
+            </button>
+          </div>
+        </div>
+        <pre id="invalid-lines-preview" class="max-h-36 overflow-y-auto p-3 rounded-xl bg-white/80 dark:bg-slate-950/70 border border-amber-200/70 dark:border-amber-900/40 text-xs font-mono text-slate-700 dark:text-slate-300 whitespace-pre-wrap break-all"></pre>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- Rodapé -->
+  <footer class="border-t border-slate-200 dark:border-slate-800 py-4 text-center text-xs text-slate-400 dark:text-slate-500">
+    100% Offline &amp; Privado — Nenhuma ficha sai do seu computador.
+  </footer>
+
+  <!-- Lógica JavaScript Completa (Incluindo Gerador de ZIP Nativo sem dependências) -->
+  <script>
+    (function () {
+      // =========================================================================
+      // 1. GERADOR DE ARQUIVO .ZIP NATIVO EM JAVASCRIPT PURO (ZERO DEPENDÊNCIAS)
+      //    Gera arquivos .zip padrão compatíveis com Windows Explorer, WinRAR, 7-Zip, Mac e Linux.
+      // =========================================================================
+      const CRC32_TABLE = (() => {
+        const table = new Uint32Array(256);
+        for (let i = 0; i < 256; i++) {
+          let c = i;
+          for (let k = 0; k < 8; k++) {
+            c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+          }
+          table[i] = c >>> 0;
+        }
+        return table;
+      })();
+
+      function computeCrc32(uint8Arr) {
+        let crc = 0xFFFFFFFF;
+        for (let i = 0; i < uint8Arr.length; i++) {
+          crc = CRC32_TABLE[(crc ^ uint8Arr[i]) & 0xFF] ^ (crc >>> 8);
+        }
+        return (crc ^ 0xFFFFFFFF) >>> 0;
+      }
+
+      function getDosDateTime(date = new Date()) {
+        const year = Math.max(1980, date.getFullYear());
+        const dosTime =
+          ((date.getHours() & 0x1F) << 11) |
+          ((date.getMinutes() & 0x3F) << 5) |
+          ((Math.floor(date.getSeconds() / 2)) & 0x1F);
+        const dosDate =
+          (((year - 1980) & 0x7F) << 9) |
+          (((date.getMonth() + 1) & 0x0F) << 5) |
+          (date.getDate() & 0x1F);
+        return { dosTime, dosDate };
+      }
+
+      /**
+       * Constrói um Blob .zip a partir de uma lista de entradas:
+       * entries: Array<{ path: string, content: string }>
+       */
+      function buildNativeZipBlob(entries) {
+        const encoder = new TextEncoder();
+        const { dosTime, dosDate } = getDosDateTime(new Date());
+
+        const localFileChunks = [];
+        const centralDirChunks = [];
+        let localOffset = 0;
+
+        for (const entry of entries) {
+          // Normaliza barras para o padrão ZIP ('/')
+          const normalizedPath = entry.path.replace(/\\/g, '/');
+          const nameBytes = encoder.encode(normalizedPath);
+          const dataBytes = encoder.encode(entry.content);
+          const crc = computeCrc32(dataBytes);
+          const size = dataBytes.length;
+
+          // Flag bit 11 (0x0800) indica nomes de arquivo em UTF-8 (suporta acentos e parênteses)
+          const utf8Flag = 0x0800;
+
+          // --- Local File Header (30 bytes + nameBytes) ---
+          const localHeader = new Uint8Array(30 + nameBytes.length);
+          const lView = new DataView(localHeader.buffer);
+          lView.setUint32(0, 0x04034B50, true); // Local file header signature
+          lView.setUint16(4, 20, true);         // Version needed to extract (2.0)
+          lView.setUint16(6, utf8Flag, true);   // General purpose bit flag (UTF-8)
+          lView.setUint16(8, 0, true);          // Compression method (0 = Store / Sem perda, instantâneo)
+          lView.setUint16(10, dosTime, true);   // Last mod file time
+          lView.setUint16(12, dosDate, true);   // Last mod file date
+          lView.setUint32(14, crc, true);       // CRC-32
+          lView.setUint32(18, size, true);      // Compressed size
+          lView.setUint32(22, size, true);      // Uncompressed size
+          lView.setUint16(26, nameBytes.length, true); // File name length
+          lView.setUint16(28, 0, true);         // Extra field length
+          localHeader.set(nameBytes, 30);
+
+          localFileChunks.push(localHeader, dataBytes);
+
+          // --- Central Directory File Header (46 bytes + nameBytes) ---
+          const centralHeader = new Uint8Array(46 + nameBytes.length);
+          const cView = new DataView(centralHeader.buffer);
+          cView.setUint32(0, 0x02014B50, true); // Central directory file header signature
+          cView.setUint16(4, 20, true);         // Version made by
+          cView.setUint16(6, 20, true);         // Version needed to extract
+          cView.setUint16(8, utf8Flag, true);   // General purpose bit flag (UTF-8)
+          cView.setUint16(10, 0, true);         // Compression method (0 = Store)
+          cView.setUint16(12, dosTime, true);   // Last mod file time
+          cView.setUint16(14, dosDate, true);   // Last mod file date
+          cView.setUint32(16, crc, true);       // CRC-32
+          cView.setUint32(20, size, true);      // Compressed size
+          cView.setUint32(24, size, true);      // Uncompressed size
+          cView.setUint16(28, nameBytes.length, true); // File name length
+          cView.setUint16(30, 0, true);         // Extra field length
+          cView.setUint16(32, 0, true);         // File comment length
+          cView.setUint16(34, 0, true);         // Disk number start
+          cView.setUint16(36, 0, true);         // Internal file attributes
+          cView.setUint32(38, 0, true);         // External file attributes
+          cView.setUint32(42, localOffset, true); // Relative offset of local header
+          centralHeader.set(nameBytes, 46);
+
+          centralDirChunks.push(centralHeader);
+          localOffset += localHeader.length + dataBytes.length;
+        }
+
+        const centralDirOffset = localOffset;
+        let centralDirSize = 0;
+        for (const chunk of centralDirChunks) {
+          centralDirSize += chunk.length;
+        }
+
+        // --- End of Central Directory Record (22 bytes) ---
+        const eocd = new Uint8Array(22);
+        const eView = new DataView(eocd.buffer);
+        eView.setUint32(0, 0x06054B50, true); // End of central dir signature
+        eView.setUint16(4, 0, true);          // Number of this disk
+        eView.setUint16(6, 0, true);          // Disk where central directory starts
+        eView.setUint16(8, entries.length, true);  // Total entries on this disk
+        eView.setUint16(10, entries.length, true); // Total entries
+        eView.setUint32(12, centralDirSize, true);   // Size of central directory
+        eView.setUint32(16, centralDirOffset, true); // Offset of start of central directory
+        eView.setUint16(20, 0, true);         // ZIP file comment length
+
+        return new Blob([...localFileChunks, ...centralDirChunks, eocd], {
+          type: 'application/zip',
+        });
+      }
+
+      // =========================================================================
+      // 2. ESTADO GLOBAL DA APLICAÇÃO
+      // =========================================================================
+      // Lista acumulativa de arquivos carregados:
+      // Array<{ id: string, name: string, size: number, lines: string[], validCount: number }>
+      let uploadedFiles = [];
+      let groupedAgencies = new Map(); // Map<string, string[]>
+      let invalidLines = [];           // string[]
+      let removedDuplicatesCount = 0;
+      let currentModalAgency = null;
+
+      const SAMPLE_DATA = `[1242|802-8] - [11782154000107] - [AVANCO COMERCIO TRANSPORTES E SERVICOS LTDA] - CPF: 38886522860 | Nome: PAULO TEBAR BASTOS | Renda: R$ 2334,46 | Data de nascimento: 21/09/1990 | Usuário: PTB00042 | Telefone API: 13974032939
+[2575|63519-7] - [40994829000171] - [ACOUGUE SANTANA LTDA] - CPF: 16243103897 | Nome: GILDO CANDIDO DE SANTANA | Renda: R$ 1347,07 | Data de nascimento: 12/01/1970 | Usuário: GCDS02490 | Telefone GOV: 13981371950 | Telefone GOV final: ****50 | E-mail GOV: da**@ho****
+[1242|10492-1] - [29845120000188] - [MERCADINHO ESTRELA DO MAR LTDA] - CPF: 41298574120 | Nome: MARIANA SOUZA OLIVEIRA | Renda: R$ 4120,00 | Data de nascimento: 14/05/1985 | Usuário: MSO01928 | Telefone API: 11988776655
+[1242|55821-0] - [33120987000144] - [PADARIA DO SOL LTDA] - CPF: 25418796320 | Nome: CARLOS EDUARDO LIMA | Renda: R$ 3150,00 | Data de nascimento: 08/11/1982 | Usuário: CEL00412 | Telefone API: 13991234567`;
+
+      // =========================================================================
+      // 3. REFERÊNCIAS AOS ELEMENTOS DO DOM
+      // =========================================================================
+      const themeToggleBtn = document.getElementById('theme-toggle');
+      const dropZone = document.getElementById('drop-zone');
+      const fileInput = document.getElementById('file-input');
+      const fileStatus = document.getElementById('file-status');
+      const filesListWrapper = document.getElementById('files-list-wrapper');
+      const uploadedFilesCountEl = document.getElementById('uploaded-files-count');
+      const filesChipsContainer = document.getElementById('files-chips-container');
+      const btnAddMoreInline = document.getElementById('btn-add-more-inline');
+
+      const togglePasteAreaBtn = document.getElementById('toggle-paste-area');
+      const pasteAreaContainer = document.getElementById('paste-area-container');
+      const pasteChevron = document.getElementById('paste-chevron');
+      const pasteLineCounter = document.getElementById('paste-line-counter');
+      const fichasInput = document.getElementById('fichas-input');
+      const dedupCheckbox = document.getElementById('dedup-checkbox');
+      const totalInputSummary = document.getElementById('total-input-summary');
+
+      const btnSample = document.getElementById('btn-sample');
+      const btnClear = document.getElementById('btn-clear');
+      const btnDownloadZip = document.getElementById('btn-download-zip');
+
+      const resultsSection = document.getElementById('results-section');
+      const statTotalFiles = document.getElementById('stat-total-files');
+      const statFilesSub = document.getElementById('stat-files-sub');
+      const statTotalFichas = document.getElementById('stat-total-fichas');
+      const statDuplicatesSub = document.getElementById('stat-duplicates-sub');
+      const statTotalAgencias = document.getElementById('stat-total-agencias');
+
+      const sortSelect = document.getElementById('sort-select');
+      const searchAgenciaInput = document.getElementById('search-agencia');
+      const agenciasTbody = document.getElementById('agencias-tbody');
+
+      const invalidSection = document.getElementById('invalid-section');
+      const invalidCountLabel = document.getElementById('invalid-count-label');
+      const invalidFilenameCount = document.getElementById('invalid-filename-count');
+      const invalidLinesPreview = document.getElementById('invalid-lines-preview');
+      const btnCopyInvalid = document.getElementById('btn-copy-invalid');
+      const btnDownloadInvalid = document.getElementById('btn-download-invalid');
+
+      const previewModal = document.getElementById('preview-modal');
+      const modalTitle = document.getElementById('modal-title');
+      const modalSubtitle = document.getElementById('modal-subtitle');
+      const modalContent = document.getElementById('modal-content');
+      const closeModalBtn = document.getElementById('close-modal-btn');
+      const modalCopyBtn = document.getElementById('modal-copy-btn');
+      const modalDownloadBtn = document.getElementById('modal-download-btn');
+
+      // =========================================================================
+      // 4. TEMA CLARO / ESCURO
+      // =========================================================================
+      function initTheme() {
+        const savedTheme = localStorage.getItem('theme');
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        if (savedTheme === 'dark' || (!savedTheme && prefersDark)) {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+        }
+      }
+
+      themeToggleBtn.addEventListener('click', () => {
+        const isDark = document.documentElement.classList.toggle('dark');
+        localStorage.setItem('theme', isDark ? 'dark' : 'light');
+      });
+
+      initTheme();
+
+      // =========================================================================
+      // 5. NOTIFICAÇÃO TOAST (SEM ALERT)
+      // =========================================================================
+      let toastTimeout = null;
+      function showToast(message, type = 'success') {
+        const toast = document.getElementById('toast');
+        const toastMessage = document.getElementById('toast-message');
+        const toastIcon = document.getElementById('toast-icon');
+
+        toastMessage.textContent = message;
+        if (type === 'error') {
+          toastIcon.innerHTML = `<svg class="w-4 h-4 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+        } else if (type === 'info') {
+          toastIcon.innerHTML = `<svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`;
+        } else {
+          toastIcon.innerHTML = `<svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>`;
+        }
+
+        toast.classList.remove('translate-y-20', 'opacity-0');
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => {
+          toast.classList.add('translate-y-20', 'opacity-0');
+        }, 3200);
+      }
+
+      // =========================================================================
+      // 6. HELPERS DE NOMENCLATURA COM CONTAGEM DE FICHAS, CLIPBOARD E DOWNLOAD
+      // =========================================================================
+      function sanitizeFilenamePart(str) {
+        return String(str).replace(/[\\/:*?"<>|]/g, '_').trim();
+      }
+
+      /**
+       * Gera o nome do arquivo .txt incluindo a quantidade exata de fichas:
+       * Ex: "agencia_1242 (15 fichas).txt" ou "agencia_2575 (1 ficha).txt"
+       */
+      function getAgencyTxtFilename(agency, count) {
+        const safeAgency = sanitizeFilenamePart(agency);
+        const label = count === 1 ? '1 ficha' : `${count} fichas`;
+        return `agencia_${safeAgency} (${label}).txt`;
+      }
+
+      function copyTextToClipboard(text, successMsg = 'Copiado para a área de transferência!') {
+        try {
+          const tempTextarea = document.createElement('textarea');
+          tempTextarea.value = text;
+          tempTextarea.style.position = 'fixed';
+          tempTextarea.style.left = '-9999px';
+          document.body.appendChild(tempTextarea);
+          tempTextarea.select();
+          const ok = document.execCommand('copy');
+          document.body.removeChild(tempTextarea);
+          if (ok) {
+            showToast(successMsg, 'success');
+          } else {
+            showToast('Não foi possível copiar o texto.', 'error');
+          }
+        } catch (err) {
+          showToast('Erro ao copiar texto.', 'error');
+        }
+      }
+
+      function downloadSingleTxt(filename, content) {
+        try {
+          // BOM UTF-8 (\uFEFF) garante acentuação perfeita no Bloco de Notas do Windows
+          const blob = new Blob(['\uFEFF' + content], { type: 'text/plain;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast(`Baixado: "${filename}"`, 'success');
+        } catch (err) {
+          showToast('Erro ao gerar o arquivo TXT.', 'error');
+        }
+      }
+
+      function formatBytes(bytes) {
+        if (bytes === 0) return '0 B';
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      // =========================================================================
+      // 7. LEITURA ACUMULATIVA DE MÚLTIPLOS ARQUIVOS (UTF-8 / WINDOWS-1252)
+      // =========================================================================
+      async function readFileSmartEncoding(file) {
+        const buffer = await file.arrayBuffer();
+        try {
+          const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
+          return utf8Decoder.decode(buffer);
+        } catch (e) {
+          const ansiDecoder = new TextDecoder('windows-1252');
+          return ansiDecoder.decode(buffer);
+        }
+      }
+
+      function extractAgencyFromLine(line) {
+        const match = line.match(/^\s*\[\s*([^|\]]+)\s*\|[^\]]+\]/);
+        if (match && match[1]) {
+          return match[1].trim();
+        }
+        return null;
+      }
+
+      async function handleAddFiles(fileList) {
+        if (!fileList || fileList.length === 0) return;
+
+        let addedFilesCount = 0;
+        let addedValidLines = 0;
+
+        try {
+          for (const file of fileList) {
+            const rawContent = await readFileSmartEncoding(file);
+            const rawLines = rawContent
+              .split(/\r?\n/)
+              .map((l) => l.replace(/\r$/, ''))
+              .filter((l) => l.trim() !== '');
+
+            let validInFile = 0;
+            for (const line of rawLines) {
+              if (extractAgencyFromLine(line)) validInFile++;
+            }
+
+            const fileEntry = {
+              id: `${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
+              name: file.name,
+              size: file.size,
+              lines: rawLines,
+              validCount: validInFile,
+            };
+
+            uploadedFiles.push(fileEntry);
+            addedFilesCount++;
+            addedValidLines += validInFile;
+          }
+
+          renderFileChips();
+          processAllSources();
+
+          const msg =
+            addedFilesCount === 1
+              ? `+1 arquivo adicionado (${addedValidLines} fichas válidas)`
+              : `+${addedFilesCount} arquivos adicionados (+${addedValidLines} fichas válidas)`;
+          showToast(msg, 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('Erro ao ler um dos arquivos selecionados.', 'error');
+        }
+      }
+
+      function removeUploadedFile(fileId) {
+        uploadedFiles = uploadedFiles.filter((f) => f.id !== fileId);
+        renderFileChips();
+        processAllSources();
+        showToast('Arquivo removido da lista.', 'info');
+      }
+
+      function renderFileChips() {
+        if (uploadedFiles.length === 0) {
+          filesListWrapper.classList.add('hidden');
+          filesChipsContainer.innerHTML = '';
+          fileStatus.textContent = 'Pode adicionar quantos arquivos quiser (acumula automaticamente • UTF-8 / ANSI Windows-1252)';
+          return;
+        }
+
+        filesListWrapper.classList.remove('hidden');
+        uploadedFilesCountEl.textContent = uploadedFiles.length;
+
+        const totalBytes = uploadedFiles.reduce((acc, f) => acc + f.size, 0);
+        fileStatus.textContent = `${uploadedFiles.length} arquivo(s) carregado(s) • Total: ${formatBytes(totalBytes)} (clique ou arraste para somar mais)`;
+
+        filesChipsContainer.innerHTML = '';
+        for (const f of uploadedFiles) {
+          const chip = document.createElement('div');
+          chip.className =
+            'inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs shadow-sm';
+          chip.innerHTML = `
+            <svg class="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span class="font-medium text-slate-800 dark:text-slate-200 max-w-[160px] truncate" title="${escapeHtml(f.name)}">${escapeHtml(f.name)}</span>
+            <span class="px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950 text-blue-700 dark:text-blue-300 font-mono text-[11px] font-semibold">
+              ${f.validCount.toLocaleString('pt-BR')} fichas
+            </span>
+            <button type="button" data-remove-id="${f.id}" class="ml-0.5 p-0.5 rounded hover:bg-rose-100 dark:hover:bg-rose-950 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors" title="Remover este arquivo">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          `;
+          filesChipsContainer.appendChild(chip);
+        }
+      }
+
+      filesChipsContainer.addEventListener('click', (e) => {
+        const removeBtn = e.target.closest('button[data-remove-id]');
+        if (!removeBtn) return;
+        removeUploadedFile(removeBtn.getAttribute('data-remove-id'));
+      });
+
+      // Eventos de Upload e Drag & Drop
+      dropZone.addEventListener('click', () => fileInput.click());
+      btnAddMoreInline.addEventListener('click', () => fileInput.click());
+
+      fileInput.addEventListener('change', (e) => {
+        handleAddFiles(e.target.files);
+        fileInput.value = '';
+      });
+
+      dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('border-blue-500', 'bg-blue-50/50', 'dark:bg-blue-950/30');
+      });
+
+      dropZone.addEventListener('dragleave', () => {
+        dropZone.classList.remove('border-blue-500', 'bg-blue-50/50', 'dark:bg-blue-950/30');
+      });
+
+      dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('border-blue-500', 'bg-blue-50/50', 'dark:bg-blue-950/30');
+        handleAddFiles(e.dataTransfer.files);
+      });
+
+      // Área recolhível de colar texto
+      togglePasteAreaBtn.addEventListener('click', () => {
+        const isHidden = pasteAreaContainer.classList.toggle('hidden');
+        pasteChevron.style.transform = isHidden ? 'rotate(0deg)' : 'rotate(180deg)';
+      });
+
+      fichasInput.addEventListener('input', () => {
+        processAllSources();
+      });
+
+      dedupCheckbox.addEventListener('change', () => {
+        processAllSources();
+      });
+
+      // =========================================================================
+      // 8. CONSOLIDAÇÃO E SEPARAÇÃO POR AGÊNCIA
+      // =========================================================================
+      function processAllSources() {
+        const allLines = [];
+
+        // 1. Junta todas as linhas dos arquivos carregados na ordem em que foram adicionados
+        for (const f of uploadedFiles) {
+          for (const line of f.lines) {
+            allLines.push(line);
+          }
+        }
+
+        // 2. Junta as linhas coladas manualmente na caixa de texto (se houver)
+        const pastedRaw = fichasInput.value;
+        const pastedLines = pastedRaw
+          .split(/\r?\n/)
+          .map((l) => l.replace(/\r$/, ''))
+          .filter((l) => l.trim() !== '');
+
+        pasteLineCounter.textContent = `${pastedLines.length.toLocaleString('pt-BR')} linha${pastedLines.length === 1 ? '' : 's'} colada${pastedLines.length === 1 ? '' : 's'}`;
+
+        for (const line of pastedLines) {
+          allLines.push(line);
+        }
+
+        // Separa por agência
+        groupedAgencies = new Map();
+        invalidLines = [];
+        removedDuplicatesCount = 0;
+
+        const deduplicate = dedupCheckbox.checked;
+        const seenLines = deduplicate ? new Set() : null;
+        let validCount = 0;
+
+        for (const line of allLines) {
+          const trimmed = line.trim();
+          if (!trimmed) continue;
+
+          if (deduplicate) {
+            if (seenLines.has(trimmed)) {
+              removedDuplicatesCount++;
+              continue;
+            }
+            seenLines.add(trimmed);
+          }
+
+          const agency = extractAgencyFromLine(line);
+          if (agency) {
+            if (!groupedAgencies.has(agency)) {
+              groupedAgencies.set(agency, []);
+            }
+            groupedAgencies.get(agency).push(line);
+            validCount++;
+          } else {
+            invalidLines.push(line);
+          }
+        }
+
+        // Atualiza resumo no rodapé do card 1
+        if (allLines.length === 0) {
+          totalInputSummary.textContent = 'Nenhuma ficha carregada ainda';
+        } else {
+          totalInputSummary.textContent = `${validCount.toLocaleString('pt-BR')} fichas válidas em ${groupedAgencies.size} agência(s)`;
+        }
+
+        renderResults(validCount);
+      }
+
+      // =========================================================================
+      // 9. RENDERIZAÇÃO DOS RESULTADOS NA TELA
+      // =========================================================================
+      function renderResults(validCount) {
+        if (validCount === 0 && invalidLines.length === 0) {
+          resultsSection.classList.add('hidden');
+          return;
+        }
+
+        resultsSection.classList.remove('hidden');
+
+        // Atualiza os cards de resumo
+        const totalSources = uploadedFiles.length + (fichasInput.value.trim() ? 1 : 0);
+        const totalBytes = uploadedFiles.reduce((acc, f) => acc + f.size, 0) + new Blob([fichasInput.value]).size;
+
+        statTotalFiles.textContent = totalSources.toLocaleString('pt-BR');
+        statFilesSub.textContent = `${formatBytes(totalBytes)} no total`;
+
+        statTotalFichas.textContent = validCount.toLocaleString('pt-BR');
+        if (removedDuplicatesCount > 0) {
+          statDuplicatesSub.textContent = `${removedDuplicatesCount.toLocaleString('pt-BR')} repetida(s) removida(s)`;
+        } else {
+          statDuplicatesSub.textContent = 'Prontas para exportar';
+        }
+
+        statTotalAgencias.textContent = groupedAgencies.size.toLocaleString('pt-BR');
+
+        // Renderiza tabela de agências
+        renderAgenciesTable();
+
+        // Renderiza seção de linhas inválidas (se houver)
+        if (invalidLines.length > 0) {
+          invalidSection.classList.remove('hidden');
+          invalidCountLabel.textContent = invalidLines.length.toLocaleString('pt-BR');
+          invalidFilenameCount.textContent = invalidLines.length;
+          invalidLinesPreview.textContent =
+            invalidLines.slice(0, 40).join('\n') +
+            (invalidLines.length > 40 ? `\n... (+ ${invalidLines.length - 40} linhas ocultas na prévia)` : '');
+        } else {
+          invalidSection.classList.add('hidden');
+        }
+      }
+
+      function getSortedAgencyEntries() {
+        const entries = Array.from(groupedAgencies.entries());
+        const sortMode = sortSelect.value;
+
+        if (sortMode === 'count-desc') {
+          entries.sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'pt-BR', { numeric: true }));
+        } else if (sortMode === 'count-asc') {
+          entries.sort((a, b) => a[1].length - b[1].length || a[0].localeCompare(b[0], 'pt-BR', { numeric: true }));
+        } else {
+          entries.sort((a, b) => a[0].localeCompare(b[0], 'pt-BR', { numeric: true }));
+        }
+        return entries;
+      }
+
+      function renderAgenciesTable() {
+        const filterTerm = searchAgenciaInput.value.trim().toLowerCase();
+        const sortedEntries = getSortedAgencyEntries();
+
+        agenciasTbody.innerHTML = '';
+        let renderedCount = 0;
+
+        for (const [agency, lines] of sortedEntries) {
+          if (filterTerm) {
+            const matchesAgency = agency.toLowerCase().includes(filterTerm);
+            const matchesContent = !matchesAgency && lines.some((l) => l.toLowerCase().includes(filterTerm));
+            if (!matchesAgency && !matchesContent) continue;
+          }
+
+          renderedCount++;
+          const count = lines.length;
+          const filename = getAgencyTxtFilename(agency, count);
+          const countLabel = count === 1 ? '1 ficha' : `${count.toLocaleString('pt-BR')} fichas`;
+
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors';
+
+          tr.innerHTML = `
+            <td class="py-3.5 px-5 whitespace-nowrap">
+              <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-bold font-mono bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 border border-blue-200 dark:border-blue-900">
+                ${escapeHtml(agency)}
+              </span>
+            </td>
+            <td class="py-3.5 px-5 whitespace-nowrap">
+              <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-900">
+                ${escapeHtml(countLabel)}
+              </span>
+            </td>
+            <td class="py-3.5 px-5 whitespace-nowrap font-mono text-xs text-slate-700 dark:text-slate-300">
+              ${escapeHtml(filename)}
+            </td>
+            <td class="py-3.5 px-5 whitespace-nowrap text-right">
+              <div class="inline-flex items-center justify-end gap-1.5">
+                <button type="button" data-action="view" data-agency="${escapeHtml(agency)}" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors">
+                  Ver
+                </button>
+                <button type="button" data-action="copy" data-agency="${escapeHtml(agency)}" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition-colors">
+                  Copiar
+                </button>
+                <button type="button" data-action="download" data-agency="${escapeHtml(agency)}" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white transition-colors inline-flex items-center gap-1">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  </svg>
+                  .TXT
+                </button>
+              </div>
+            </td>
+          `;
+
+          agenciasTbody.appendChild(tr);
+        }
+
+        if (renderedCount === 0) {
+          const emptyRow = document.createElement('tr');
+          emptyRow.innerHTML = `
+            <td colspan="4" class="py-8 px-5 text-center text-sm text-slate-500 dark:text-slate-400">
+              Nenhuma agência encontrada para "<strong>${escapeHtml(filterTerm)}</strong>".
+            </td>
+          `;
+          agenciasTbody.appendChild(emptyRow);
+        }
+      }
+
+      sortSelect.addEventListener('change', renderAgenciesTable);
+      searchAgenciaInput.addEventListener('input', renderAgenciesTable);
+
+      // Ações individuais por agência na tabela
+      agenciasTbody.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+
+        const action = btn.getAttribute('data-action');
+        const agency = btn.getAttribute('data-agency');
+        const lines = groupedAgencies.get(agency);
+        if (!lines) return;
+
+        const content = lines.join('\r\n');
+        const filename = getAgencyTxtFilename(agency, lines.length);
+
+        if (action === 'copy') {
+          copyTextToClipboard(content, `Fichas da agência ${agency} (${lines.length}) copiadas!`);
+        } else if (action === 'download') {
+          downloadSingleTxt(filename, content);
+        } else if (action === 'view') {
+          openAgencyModal(agency, lines);
+        }
+      });
+
+      // =========================================================================
+      // 10. MODAL DE PRÉ-VISUALIZAÇÃO
+      // =========================================================================
+      function openAgencyModal(agency, lines) {
+        currentModalAgency = agency;
+        const filename = getAgencyTxtFilename(agency, lines.length);
+        modalTitle.textContent = `Agência ${agency} (${lines.length} ${lines.length === 1 ? 'ficha' : 'fichas'})`;
+        modalSubtitle.textContent = `Arquivo: ${filename}`;
+        modalContent.textContent = lines.join('\n');
+        previewModal.classList.remove('hidden');
+        previewModal.classList.add('flex');
+      }
+
+      function closeAgencyModal() {
+        previewModal.classList.add('hidden');
+        previewModal.classList.remove('flex');
+        currentModalAgency = null;
+      }
+
+      closeModalBtn.addEventListener('click', closeAgencyModal);
+      previewModal.addEventListener('click', (e) => {
+        if (e.target === previewModal) closeAgencyModal();
+      });
+
+      modalCopyBtn.addEventListener('click', () => {
+        if (!currentModalAgency) return;
+        const lines = groupedAgencies.get(currentModalAgency) || [];
+        copyTextToClipboard(lines.join('\r\n'), `Fichas da agência ${currentModalAgency} copiadas!`);
+      });
+
+      modalDownloadBtn.addEventListener('click', () => {
+        if (!currentModalAgency) return;
+        const lines = groupedAgencies.get(currentModalAgency) || [];
+        downloadSingleTxt(getAgencyTxtFilename(currentModalAgency, lines.length), lines.join('\r\n'));
+      });
+
+      // =========================================================================
+      // 11. DOWNLOAD DA PASTA COMPLETA (.ZIP) COM CONTAGEM NOS NOMES + RESUMO
+      // =========================================================================
+      btnDownloadZip.addEventListener('click', () => {
+        if (groupedAgencies.size === 0 && invalidLines.length === 0) {
+          showToast('Adicione pelo menos um arquivo ou ficha antes de baixar.', 'error');
+          return;
+        }
+
+        const originalBtnHTML = btnDownloadZip.innerHTML;
+        btnDownloadZip.disabled = true;
+        btnDownloadZip.innerHTML = `<span>Gerando ZIP...</span>`;
+
+        try {
+          const folderName = 'Fichas_Por_Agencia';
+          const zipEntries = [];
+
+          // Ordena por maior quantidade de fichas primeiro para organizar o resumo
+          const sortedEntries = Array.from(groupedAgencies.entries()).sort(
+            (a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'pt-BR', { numeric: true })
+          );
+
+          let totalValid = 0;
+          const summaryLines = [
+            '====================================================',
+            'RESUMO DE FICHAS SEPARADAS POR AGÊNCIA',
+            `Data/Hora: ${new Date().toLocaleString('pt-BR')}`,
+            '====================================================',
+            '',
+          ];
+
+          for (const [agency, lines] of sortedEntries) {
+            const count = lines.length;
+            totalValid += count;
+
+            // Ex: "agencia_1242 (15 fichas).txt"
+            const filename = getAgencyTxtFilename(agency, count);
+            const fileContent = '\uFEFF' + lines.join('\r\n');
+
+            zipEntries.push({
+              path: `${folderName}/${filename}`,
+              content: fileContent,
+            });
+
+            summaryLines.push(`Agência ${agency.padEnd(8, ' ')} -> ${String(count).padStart(5, ' ')} ficha(s)  |  Arquivo: ${filename}`);
+          }
+
+          summaryLines.push('');
+          summaryLines.push('----------------------------------------------------');
+          summaryLines.push(`TOTAL DE AGÊNCIAS: ${sortedEntries.length}`);
+          summaryLines.push(`TOTAL DE FICHAS VÁLIDAS: ${totalValid}`);
+
+          // Se houver linhas fora do padrão, inclui também marcando a quantidade no nome
+          if (invalidLines.length > 0) {
+            const invalidFilename = `sem_agencia (${invalidLines.length} ${invalidLines.length === 1 ? 'linha' : 'linhas'}).txt`;
+            zipEntries.push({
+              path: `${folderName}/${invalidFilename}`,
+              content: '\uFEFF' + invalidLines.join('\r\n'),
+            });
+            summaryLines.push(`LINHAS SEM AGÊNCIA: ${invalidLines.length} (salvas em "${invalidFilename}")`);
+          }
+
+          summaryLines.push('====================================================');
+
+          // Adiciona o arquivo de resumo dentro da pasta do ZIP
+          zipEntries.push({
+            path: `${folderName}/_RESUMO_AGENCIAS (${totalValid} fichas).txt`,
+            content: '\uFEFF' + summaryLines.join('\r\n'),
+          });
+
+          // Gera o Blob ZIP usando o motor nativo em JS puro
+          const zipBlob = buildNativeZipBlob(zipEntries);
+
+          const now = new Date();
+          const dateStamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+          const zipFilename = `Fichas_Por_Agencia_${dateStamp}.zip`;
+
+          const url = URL.createObjectURL(zipBlob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = zipFilename;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+
+          showToast(`Pasta "${zipFilename}" baixada com ${sortedEntries.length} lista(s)!`, 'success');
+        } catch (err) {
+          console.error(err);
+          showToast('Ocorreu um erro ao gerar o arquivo ZIP.', 'error');
+        } finally {
+          btnDownloadZip.disabled = false;
+          btnDownloadZip.innerHTML = originalBtnHTML;
+        }
+      });
+
+      // =========================================================================
+      // 12. BOTÕES AUXILIARES (EXEMPLO, LIMPAR TUDO, INVÁLIDAS)
+      // =========================================================================
+      btnSample.addEventListener('click', () => {
+        // Abre a área de texto e insere o exemplo
+        pasteAreaContainer.classList.remove('hidden');
+        pasteChevron.style.transform = 'rotate(180deg)';
+        fichasInput.value = SAMPLE_DATA;
+        processAllSources();
+        showToast('Exemplo carregado! Veja os nomes dos arquivos com a contagem.', 'info');
+      });
+
+      btnClear.addEventListener('click', () => {
+        uploadedFiles = [];
+        fichasInput.value = '';
+        fileInput.value = '';
+        searchAgenciaInput.value = '';
+        groupedAgencies.clear();
+        invalidLines = [];
+        removedDuplicatesCount = 0;
+
+        renderFileChips();
+        pasteLineCounter.textContent = '0 linhas coladas';
+        totalInputSummary.textContent = 'Nenhuma ficha carregada ainda';
+        resultsSection.classList.add('hidden');
+        showToast('Todos os arquivos e fichas foram limpos.', 'info');
+      });
+
+      btnCopyInvalid.addEventListener('click', () => {
+        if (invalidLines.length === 0) return;
+        copyTextToClipboard(invalidLines.join('\r\n'), 'Linhas sem agência copiadas!');
+      });
+
+      btnDownloadInvalid.addEventListener('click', () => {
+        if (invalidLines.length === 0) return;
+        const filename = `sem_agencia (${invalidLines.length} ${invalidLines.length === 1 ? 'linha' : 'linhas'}).txt`;
+        downloadSingleTxt(filename, invalidLines.join('\r\n'));
+      });
+    })();
+  </script>
+</body>
+</html>
